@@ -1084,7 +1084,8 @@ export class World {
     const pv = this.player;
     pv.position.lerp(pp, 1 - Math.exp(-20 * dt));
     if (pv.position.distanceTo(pp) > 3) pv.position.copy(pp);
-    pv.rotation.y = p.yaw;
+    // once evolved, the facing belongs to the evolution spin (main.js)
+    if (!g.result) pv.rotation.y = p.yaw;
     const look = LOOK_SCALE[this.playerKey] || 1;
     pv.scale.setScalar(g.pr * look);
     const st = this.pst;
@@ -1120,10 +1121,10 @@ export class World {
           hand.getWorldPosition(v.position);
         } else {
           // no hands: in the mouth
-          const f = fwd(p.yaw);
+          const f = fwd(pv.rotation.y);
           v.position.set(pv.position.x + f.x * (g.pr + 0.2), pv.position.y + g.pr * 1.1, pv.position.z + f.z * (g.pr + 0.2));
         }
-        v.rotation.set(grip.rx || 0, p.yaw + (grip.ry || 0), grip.rz || 0, 'YXZ');
+        v.rotation.set(grip.rx || 0, pv.rotation.y + (grip.ry || 0), grip.rz || 0, 'YXZ');
         // the grip point on the thing sits in the palm
         _off.set(...grip.at).applyEuler(v.rotation);
         v.position.add(_off);

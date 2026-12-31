@@ -129,7 +129,7 @@ const OVERLAYS = { title: 'title', pause: 'pause', lineage: 'lineage', evolved: 
 function setMode(m) {
   mode = m;
   for (const id of Object.values(OVERLAYS)) $(id).hidden = id !== OVERLAYS[m];
-  $('hud').hidden = m === 'title' || m === 'ending' || m === 'evolved';
+  $('hud').hidden = m === 'title' || m === 'ending' || m === 'evolving' || m === 'evolved';
   if (m === 'play') lock(); else unlock();
   if (m === 'title') renderTitle();
   if (m === 'lineage') renderLineage();
@@ -491,11 +491,12 @@ function handleEvents() {
 
 let evolveT = 0;
 function beginEvolution() {
-  mode = 'evolving';
   evolveT = 0;
-  unlock();
+  setMode('evolving');
   $('dialog').hidden = true;
   $('prompt').hidden = true;
+  // outside the HUD, and renderHud won't run again to clear it
+  $('hurtFx').style.opacity = 0;
 }
 
 function updateEvolving(dt) {
@@ -616,8 +617,11 @@ function frame(now) {
       if (mode !== 'play') break;
     }
     if (bot && !game.result) { const p = game.player; view.yaw += ((p.yaw) - view.yaw) * 0.02; }
-    audio.tick(dt, game);
-    renderHud(dt);
+    // an evolve this frame has already left play: leave the HUD as it is
+    if (mode === 'play') {
+      audio.tick(dt, game);
+      renderHud(dt);
+    }
   } else if (mode === 'evolving') updateEvolving(dt);
   else simAcc = 0;
   if (world) {

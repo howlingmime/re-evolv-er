@@ -218,10 +218,29 @@ async function main() {
       const r = await evaluate(`(() => { const g = __evo.game; for (let i = 0; i < 60 * 600 && !g.result; i++) { g.update(1/60, __bot.input(1/60)); g.events = g.events.filter((e) => e.type === 'evolve'); if (g.events.length) break; g.events.length = 0; } return { route: g.result?.route, step: __bot.i, deaths: g.deaths, t: Math.round(g.t) }; })()`);
       check(`age ${S.n}: ${route} evolves in the browser`, r.route === route, JSON.stringify(r));
       await evaluate(`__evo.step(1)`);
+      const spin = await evaluate(`new Promise((done) => {
+        const shown = (id) => !!document.getElementById(id).getClientRects().length;
+        const from = __evo.world.player.rotation.y;
+        requestAnimationFrame(() => requestAnimationFrame(() => done({ mode: __evo.mode, lineage: shown('lineageBtn'), prompt: shown('prompt'), turned: __evo.world.player.rotation.y - from })));
+      })`);
+      check(`age ${S.n}: evolving hides the HUD and spins`, spin.mode === 'evolving' && !spin.lineage && !spin.prompt && spin.turned > 0, JSON.stringify(spin));
       // the evolution plays out in frame time; software rendering can be slow
       for (let w = 0; w < 40 && !(await evaluate(`__evo.mode === 'evolved'`)); w++) await new Promise((res) => setTimeout(res, 250));
       check(`age ${S.n}: the evolved screen shows`, await evaluate(`__evo.mode === 'evolved' && !document.getElementById('evolved').hidden`));
       await shot(`A${S.n}-04-evolved`);
+    }
+    // pressing E on a way out: the prompt must not come back on that same frame
+    {
+      await evaluate(`__evo.start(6); document.getElementById('dialog').hidden = true; (() => {
+        const g = __evo.game;
+        const update = g.update;
+        g.update = () => { g.update = update; g.focus = { prompt: 'test', thing: {} }; g.evolve('mark'); };
+      })()`);
+      // a fast display can draw several frames before a simulation step is due
+      for (let w = 0; w < 40 && await evaluate(`__evo.mode === 'play'`); w++) await new Promise((res) => setTimeout(res, 50));
+      await waitFrames(2);
+      const r = await evaluate(`({ mode: __evo.mode, hud: document.getElementById('hud').hidden, prompt: document.getElementById('prompt').hidden })`);
+      check('evolving from inside the game loop keeps the HUD and prompt hidden', r.mode === 'evolving' && r.hud && r.prompt, JSON.stringify(r));
     }
     // the reef: swim up and the Skimmer comes for you
     {
@@ -258,7 +277,10 @@ async function main() {
       await evaluate(`__evo.game.player.growth = 1`);
       const after = await parts();
       check('age 7: a full set of upgrades shows', after > before + 10, `${before} parts, then ${after}`);
-      check('age 7: the growth bar says UPGRADES', await evaluate(`new Promise((r) => setTimeout(() => r(document.getElementById('growthLabel').textContent === 'UPGRADES'), 300))`));
+      // the label is written by the next HUD frame, which can be a slow one in software rendering
+      const labelled = () => evaluate(`document.getElementById('growthLabel').textContent === 'UPGRADES'`);
+      for (let w = 0; w < 40 && !(await labelled()); w++) await new Promise((res) => setTimeout(res, 250));
+      check('age 7: the growth bar says UPGRADES', await labelled());
       await shot('C7-upgraded');
       const glow = () => evaluate(`(() => { __evo.world.update(1 / 60, 1); return __evo.world.neon(0).emissiveIntensity; })()`);
       const lit = await glow();

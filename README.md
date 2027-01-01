@@ -1,5 +1,8 @@
 # Re-Evolver
 
+**[▶ Play Re-Evolver](https://howlingmime.github.io/re-evolv-er/)** in your
+browser. There is nothing to install.
+
 From the first cell to the first fire, and on to whatever comes after us. A
 third-person game about evolving: you begin as a protocell in a warm pool by a
 volcanic vent and, six ages later, stand on the savanna as an early human with
@@ -34,6 +37,8 @@ Thinker, or one of the mixes in between (the Ambusher, the Engineer, the
 Trickster, the Balanced).
 
 ## Playing
+
+To run it locally:
 
 ```
 npm run dev        # http://localhost:5173 (node serve.js, no dependencies)

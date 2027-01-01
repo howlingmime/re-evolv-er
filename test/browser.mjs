@@ -223,6 +223,23 @@ async function main() {
       check(`age ${S.n}: the evolved screen shows`, await evaluate(`__evo.mode === 'evolved' && !document.getElementById('evolved').hidden`));
       await shot(`A${S.n}-04-evolved`);
     }
+    // Esc pauses and resumes even when the browser refuses to capture the mouse
+    {
+      const modes = await evaluate(`(async () => {
+        const canvas = document.getElementById('scene');
+        const settle = () => new Promise((r) => setTimeout(r, 200));
+        canvas.requestPointerLock = () => Promise.reject(new Error('refused'));
+        if (document.pointerLockElement) document.exitPointerLock();
+        await settle();
+        __evo.start(1);
+        const esc = () => { dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' })); return __evo.mode; };
+        const seen = document.pointerLockElement ? ['still locked'] : [esc(), esc(), esc(), esc()];
+        await settle();
+        delete canvas.requestPointerLock;
+        return [...seen, __evo.mode].join(' ');
+      })()`);
+      check('Esc pauses and resumes without pointer lock', modes === 'pause play pause play play', modes);
+    }
     // the reef: swim up and the Skimmer comes for you
     {
       await evaluate(`__evo.start(2); document.getElementById('dialog').hidden = true; __evo.game.player.alt = 2.4; __evo.step(150)`);

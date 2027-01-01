@@ -177,6 +177,9 @@ addEventListener('keydown', (e) => {
     if (mode === 'lineage') return setMode(lineageBack);
     if (game?.choice) { game.choice = null; return; }
     if (mode === 'pause') return setMode('play');
+    // with the mouse captured the browser takes Esc itself (pointerlockchange pauses);
+    // without it the key reaches us
+    if (mode === 'play') return setMode('pause');
     return;
   }
   if (mode !== 'play') return;

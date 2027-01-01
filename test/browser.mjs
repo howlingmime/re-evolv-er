@@ -250,6 +250,48 @@ async function main() {
     }
     check('the toon look comes back', await evaluate(`__evo.skin === 'toon' && !__evo.world.natural`));
 
+    // GPU resources: what a World makes, it frees
+    {
+      await evaluate(`__evo.start(2); document.getElementById('dialog').hidden = true`);
+      const burst = await evaluate(`(() => {
+        const w = __evo.world; w.burst(0, 1, 0, 0xffffff);
+        const f = w.fx.at(-1), freed = new Set();
+        for (const r of [f.obj.geometry, f.obj.material]) r.addEventListener('dispose', () => freed.add(r));
+        w.update(f.life, 1);
+        return { freed: freed.size, drawn: !!f.obj.parent };
+      })()`);
+      check('an expired particle burst is freed', burst.freed === 2 && !burst.drawn, JSON.stringify(burst));
+
+      // age 6 has the painted wall (a canvas texture); the Natural look has the shadow map
+      for (const look of ['toon', 'natural']) {
+        await evaluate(`__evo.start(6); document.getElementById('dialog').hidden = true; __evo.setSkin('${look}')`);
+        await waitFrames(6);
+        const r = await evaluate(`(() => {
+          const w = __evo.world, owned = new Set();
+          w.root.traverse((o) => { if (o.material && !o.material.userData.shared) owned.add(o.material); });
+          for (const m of [...owned]) if (m.map) owned.add(m.map);
+          if (w.natural) owned.add(w.sun.shadow.map);
+          const freed = new Set();
+          for (const r of owned) r?.addEventListener('dispose', () => freed.add(r));
+          const textures = [...owned].filter((r) => r?.isTexture).length;
+          const natural = w.natural, shadowMap = !!w.sun.shadow.map;
+          __evo.start(1);
+          return { owned: owned.size, freed: freed.size, textures, natural, shadowMap };
+        })()`);
+        check(`leaving an age frees its materials, textures and shadows (${look})`, r.natural === (look === 'natural') && r.shadowMap === r.natural && r.owned > 0 && r.freed === r.owned && r.textures > 0, JSON.stringify(r));
+        await evaluate(`__evo.setSkin('toon')`);
+      }
+
+      const toonMats = () => evaluate(`(() => {
+        const counts = [];
+        for (const n of [1, 2, 6]) { __evo.start(n); __evo.setSkin('natural'); __evo.setSkin('toon'); counts.push(__evo.world.toon.materials.size); }
+        return counts;
+      })()`);
+      const first = await toonMats();
+      const later = await toonMats();
+      check('reloading ages and switching looks does not pile up materials', first.every((n) => n > 0) && later.join() === first.join(), `${first}, then ${later}`);
+    }
+
     // the city: upgrades show on the body, and a brownout takes the signs down
     {
       await evaluate(`__evo.start(7); document.getElementById('dialog').hidden = true; __evo.view.pitch = 0.25; __evo.view.zoom = 0.7; __evo.view.yaw = 2.6`);

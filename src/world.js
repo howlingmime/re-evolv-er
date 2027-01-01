@@ -1170,7 +1170,12 @@ export class World {
       const f = this.fx[i];
       f.t += dt;
       f.update(f.t / f.life);
-      if (f.t >= f.life) { this.root.remove(f.obj); this.fx.splice(i, 1); }
+      if (f.t >= f.life) {
+        this.root.remove(f.obj);
+        f.obj.geometry.dispose();
+        f.obj.material.dispose();
+        this.fx.splice(i, 1);
+      }
     }
   }
 
@@ -1301,8 +1306,17 @@ export class World {
   }
 
   dispose() {
-    // creature geometry is cached and shared between stages; leave that alone
-    this.root.traverse((o) => { if (o.geometry && !o.geometry.userData?.shared) o.geometry.dispose?.(); });
+    // What Models caches is marked shared (reset() drops its materials); the
+    // rest of what is drawn here is ours to free.
+    const owned = new Set(this.mats.values());
+    this.root.traverse((o) => {
+      if (o.isInstancedMesh) o.dispose(); // the per-instance buffers
+      if (o.geometry && !o.geometry.userData?.shared) o.geometry.dispose?.();
+      if (o.material && !o.material.userData.shared) owned.add(o.material);
+    });
+    for (const m of owned) { m.map?.dispose(); m.dispose(); }
+    this.mats.clear();
+    this.sun.dispose(); // the shadow map
     this.scene.remove(this.root);
   }
 }

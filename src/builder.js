@@ -7,7 +7,7 @@ import { naturalize, natUniforms } from './skins.js';
 export class Toon {
   constructor({ stock = false } = {}) {
     this.stock = stock;
-    this.materials = [];
+    this.materials = new Set();
     this.uniforms = {
       uHalftone: { value: 0.3 },
       uDotScale: { value: 7 },
@@ -110,7 +110,8 @@ export class Toon {
       );
     };
     m.customProgramCacheKey = () => (stock ? 'lilac-toon-stock' : 'lilac-toon');
-    this.materials.push(m);
+    this.materials.add(m);
+    m.addEventListener('dispose', () => this.materials.delete(m));
     return m;
   }
 }

@@ -18,10 +18,8 @@ export class Models {
 
   // Materials belong to one look: drop them all when the look or the age changes.
   reset() {
-    const gone = new Set(this.mats.values());
-    for (const m of gone) m.dispose();
+    for (const m of this.mats.values()) m.dispose();
     this.mats.clear();
-    this.toon.materials = this.toon.materials.filter((m) => !gone.has(m));
   }
 
   mat(color, { emissive = 0, ei = 0, opacity = 1, side = THREE.FrontSide, glow = false, surf } = {}) {
@@ -31,6 +29,7 @@ export class Models {
     if (!m) {
       m = this.toon.make({ color, emissive, emissiveIntensity: ei, transparent: opacity < 1, opacity, side, depthWrite: opacity >= 1, surf: opacity < 1 ? 'water' : ei > 0.6 ? 'plain' : surf });
       if (!glow && !ei) noGlow(m);
+      m.userData.shared = true;
       this.mats.set(key, m);
     }
     return m;

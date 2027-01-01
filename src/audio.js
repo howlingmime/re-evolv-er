@@ -108,7 +108,7 @@ export class Audio {
 
   noise(dur, { freq = 800, q = 1, type = 'bandpass', gain = 0.3, attack = 0.005, wet = 0.3, at = 0 } = {}) {
     const ctx = this.ctx, t = ctx.currentTime + at;
-    const s = ctx.createBufferSource(); s.buffer = this.noiseBuf;
+    const s = ctx.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; // the buffer is shorter than many sounds
     s.playbackRate.value = 0.7 + Math.random() * 0.6;
     const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
     const g = ctx.createGain();

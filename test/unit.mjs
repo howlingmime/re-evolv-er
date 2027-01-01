@@ -8,6 +8,7 @@ import { Lineage, temperament, TOTAL_ROUTES } from '../src/lineage.js';
 import { Progress } from '../src/saves.js';
 import { STAGE_LIST, STAGES } from '../src/stages/index.js';
 import { CRITTERS, FORMS, FORM_ORDER } from '../src/data.js';
+import { Audio } from '../src/audio.js';
 
 let failed = 0;
 const test = (name, fn) => {
@@ -15,6 +16,24 @@ const test = (name, fn) => {
 };
 const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
 const run = (g, secs, inp = {}) => { for (let i = 0; i < secs * 30; i++) { g.update(1 / 30, typeof inp === 'function' ? inp(g) : inp); g.events.length = 0; } };
+
+test('audio: a noise sound longer than the noise buffer loops until it is stopped', () => {
+  // just enough of Web Audio to see how the source is set up
+  const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} });
+  const node = (o = {}) => ({ connect: (to) => to, ...o });
+  let src, stopAt;
+  const audio = new Audio();
+  audio.ctx = {
+    currentTime: 0,
+    createBufferSource: () => (src = node({ loop: false, playbackRate: param(), start() {}, stop: (t) => { stopAt = t; } })),
+    createBiquadFilter: () => node({ frequency: param(), Q: param() }),
+    createGain: () => node({ gain: param() }),
+  };
+  audio.master = node();
+  audio.noise(3, { wet: 0 });
+  assert.equal(src.loop, true);
+  assert.ok(Math.abs(stopAt - 3.05) < 1e-9, `stops after the envelope, at ${stopAt}`);
+});
 
 test('geom: yaw and forward agree', () => {
   for (const [dx, dz] of [[0, -1], [1, 0], [0, 1], [-1, 1]]) {

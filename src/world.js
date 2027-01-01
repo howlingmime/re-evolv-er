@@ -407,13 +407,14 @@ export class World {
   }
 
   neon(i) { return this.m(NEON[i % NEON.length], { emissive: NEON[i % NEON.length], ei: 1.3, glow: true }); }
+  windowLight() { return this.m(0xffe0a0, { emissive: 0xffc870, ei: 0.8, glow: true }); }
 
   // A city block: storeys of lit strips, a sign or two, and clutter on the roof.
   tower(B, x, z, w, d, h, far = false) {
     const r = this.rand;
     B.box(w, h, d, this.m(r.pick([0x3c3c54, 0x46405a, 0x34445a])), x, h / 2, z, {});
     B.box(w * 1.04, 0.5, d * 1.04, this.m(0x2a2a3c), x, h, z, {});
-    const lit = this.m(0xffe0a0, { emissive: 0xffc870, ei: 0.8, glow: true });
+    const lit = this.windowLight();
     for (let y = 2.6; y < h - 1; y += 2.4) {
       for (const [sx, sz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
         if (!r.chance(far ? 0.35 : 0.7)) continue;
@@ -1256,7 +1257,7 @@ export class World {
 
   // Every material the grid feeds: neon and windows.
   cityLights() {
-    const mats = [...NEON.map((_, i) => this.neon(i)), this.m(0xffe0a0, { emissive: 0xffc870, ei: 0.8, glow: true })];
+    const mats = [...NEON.map((_, i) => this.neon(i)), this.windowLight()];
     for (const m of mats) m.userData.ei = m.emissiveIntensity;
     return mats;
   }

@@ -25,11 +25,13 @@ export class Models {
   }
 
   mat(color, { emissive = 0, ei = 0, opacity = 1, side = THREE.FrontSide, glow = false, surf } = {}) {
-    surf ||= this.surface || 'mottle';
+    // see-through and glowing things override the surface, so resolve it before
+    // keying: one light is one material, wherever it was built from
+    surf = opacity < 1 ? 'water' : ei > 0.6 ? 'plain' : surf || this.surface || 'mottle';
     const key = `${color}|${emissive}|${ei}|${opacity}|${side}|${glow}|${surf}`;
     let m = this.mats.get(key);
     if (!m) {
-      m = this.toon.make({ color, emissive, emissiveIntensity: ei, transparent: opacity < 1, opacity, side, depthWrite: opacity >= 1, surf: opacity < 1 ? 'water' : ei > 0.6 ? 'plain' : surf });
+      m = this.toon.make({ color, emissive, emissiveIntensity: ei, transparent: opacity < 1, opacity, side, depthWrite: opacity >= 1, surf });
       if (!glow && !ei) noGlow(m);
       this.mats.set(key, m);
     }

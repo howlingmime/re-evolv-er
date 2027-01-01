@@ -260,11 +260,23 @@ async function main() {
       check('age 7: a full set of upgrades shows', after > before + 10, `${before} parts, then ${after}`);
       check('age 7: the growth bar says UPGRADES', await evaluate(`new Promise((r) => setTimeout(() => r(document.getElementById('growthLabel').textContent === 'UPGRADES'), 300))`));
       await shot('C7-upgraded');
-      const glow = () => evaluate(`(() => { __evo.world.update(1 / 60, 1); return __evo.world.neon(0).emissiveIntensity; })()`);
-      const lit = await glow();
-      await evaluate(`__evo.game.t = 24; __evo.step(150)`);
-      check('age 7: a brownout dims the signs', (await glow()) < lit * 0.5);
-      await shot('C7-brownout');
+      // every neon and window material actually drawn in the city, not just the
+      // ones the world looks up (the see-through puddles only reflect them)
+      for (const skin of ['toon', 'natural']) {
+        await evaluate(`__evo.setSkin('${skin}'); __evo.start(7); document.getElementById('dialog').hidden = true; __evo.view.pitch = 0.25; __evo.view.yaw = 2.6`);
+        const hues = await evaluate(`(() => {
+          __evo.world.update(1 / 60, 1);
+          const hues = [0xff4a9a, 0x4ae0ff, 0xffc04a, 0x9a7aff, 0xffc870], found = new Map();
+          __evo.world.root.traverse((o) => { const m = o.material; if (o.isMesh && m.emissive && m.opacity === 1 && hues.includes(m.emissive.getHex())) found.set(m, m.emissiveIntensity); });
+          window.__lights = [...found];
+          return new Set(__lights.map(([m]) => m.emissive.getHex())).size;
+        })()`);
+        await evaluate(`__evo.game.t = 24; __evo.step(150)`);
+        const stuck = await evaluate(`(() => { __evo.world.update(1 / 60, 1); return __lights.filter(([m, lit]) => !(m.emissiveIntensity < lit * 0.5)).length; })()`);
+        check(`age 7: a brownout dims every sign and window (${skin})`, hues === 5 && stuck === 0, `${hues} of 5 colours found, ${stuck} materials stayed lit`);
+        await shot(`C7-brownout-${skin}`);
+      }
+      await evaluate(`__evo.setSkin('toon')`);
     }
     // the lattice: what is drawn agrees with what is solid
     {

@@ -130,8 +130,14 @@ function setMode(m) {
   mode = m;
   for (const id of Object.values(OVERLAYS)) $(id).hidden = id !== OVERLAYS[m];
   $('hud').hidden = m === 'title' || m === 'ending' || m === 'evolved';
-  if (m === 'play') lock(); else unlock();
-  if (m === 'title') renderTitle();
+  if (m === 'play') lock();
+  else {
+    unlock();
+    // what was on screen or held down in play doesn't follow you out of it
+    $('hideFx').style.opacity = $('hurtFx').style.opacity = 0;
+    releaseInput();
+  }
+  if (m === 'title') { post.uniforms.uFade.value = 0; renderTitle(); }
   if (m === 'lineage') renderLineage();
   if (m === 'pause') $('pauseNote').textContent = `${stage.name}, ${stage.era}. ${fmt(game.t)} in this age.`;
 }
@@ -149,6 +155,11 @@ function startStage(n = stageN, { fresh = false } = {}) {
   $('choice').hidden = true;
   $('fade').style.opacity = 0;
   post.uniforms.uFade.value = 0;
+  // nor does anything left over from the last life
+  crouchToggle = false;
+  releaseInput();
+  bannerT = dialogT = 0;
+  $('banner').hidden = true;
   renderWays();
   setMode('play');
   showDialog(stage.intro, `AGE ${n} · ${stage.name.toUpperCase()} · ${stage.era.toUpperCase()}`, 12);
@@ -160,6 +171,12 @@ const keys = new Set();
 let crouchToggle = false;
 const pressed = { use: false, act: false, sense: false };
 let mouseHeld = false;
+// Drop what is held down or waiting for the next step (not the toggle, or the keys).
+function releaseInput() {
+  touch = null;
+  mouseHeld = false;
+  pressed.use = pressed.act = pressed.sense = false;
+}
 
 addEventListener('keydown', (e) => {
   if (e.code === 'Tab' || e.code === 'Space') e.preventDefault();
@@ -187,7 +204,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyC') crouchToggle = !crouchToggle;
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
-addEventListener('blur', () => { keys.clear(); mouseHeld = false; });
+addEventListener('blur', () => { keys.clear(); releaseInput(); });
 
 document.addEventListener('pointerlockchange', () => {
   if (!document.pointerLockElement && mode === 'play' && !AUTOPLAY && !game.choice) setMode('pause');
@@ -208,14 +225,16 @@ addEventListener('mousemove', (e) => {
 addEventListener('wheel', (e) => { if (mode === 'play') view.zoom = Math.max(0.55, Math.min(1.8, view.zoom * (e.deltaY > 0 ? 1.08 : 0.93))); }, { passive: true });
 // touch: drag the right of the screen to look, hold the left half to move forward, tap to bite
 let touch = null;
-canvas.addEventListener('touchstart', (e) => { audio.start(); const t = e.changedTouches[0]; touch = { x: t.clientX, y: t.clientY, walk: t.clientX < innerWidth / 2, moved: 0 }; }, { passive: true });
+canvas.addEventListener('touchstart', (e) => { audio.start(); if (mode !== 'play') return; const t = e.changedTouches[0]; touch = { x: t.clientX, y: t.clientY, walk: t.clientX < innerWidth / 2, moved: 0 }; }, { passive: true });
 canvas.addEventListener('touchmove', (e) => {
+  if (mode !== 'play') return;
   const t = e.changedTouches[0]; if (!touch) return;
   if (!touch.walk) { view.yaw -= (t.clientX - touch.x) * 0.006; view.pitch = Math.max(-0.15, Math.min(1.25, view.pitch + (t.clientY - touch.y) * 0.005)); }
   touch.moved += Math.abs(t.clientX - touch.x) + Math.abs(t.clientY - touch.y);
   touch.x = t.clientX; touch.y = t.clientY;
 }, { passive: true });
 canvas.addEventListener('touchend', () => { if (touch && touch.moved < 8 && mode === 'play') { if (game.focus) pressed.use = true; else pressed.act = true; } touch = null; });
+canvas.addEventListener('touchcancel', () => { touch = null; });
 
 function readInput() {
   const k = (...c) => c.some((x) => keys.has(x));
@@ -491,11 +510,11 @@ function handleEvents() {
 
 let evolveT = 0;
 function beginEvolution() {
-  mode = 'evolving';
+  setMode('evolving');
   evolveT = 0;
-  unlock();
   $('dialog').hidden = true;
   $('prompt').hidden = true;
+  $('choice').hidden = true;
 }
 
 function updateEvolving(dt) {
@@ -617,7 +636,7 @@ function frame(now) {
     }
     if (bot && !game.result) { const p = game.player; view.yaw += ((p.yaw) - view.yaw) * 0.02; }
     audio.tick(dt, game);
-    renderHud(dt);
+    if (mode === 'play') renderHud(dt); // the last step may have ended play
   } else if (mode === 'evolving') updateEvolving(dt);
   else simAcc = 0;
   if (world) {
@@ -644,7 +663,7 @@ if (DEBUG || AUTOPLAY) {
   window.__evo = {
     ready: true,
     get game() { return game; }, get world() { return world; }, get stage() { return stage; }, get mode() { return mode; },
-    camera, view, lineage, setMode, start: (n) => startStage(n), Bot, sdf, setSkin, get skin() { return skin; },
+    camera, view, lineage, post, setMode, start: (n) => startStage(n), Bot, sdf, setSkin, get skin() { return skin; },
     step(n = 1, inp = {}) { for (let i = 0; i < n; i++) { game.update(STEP, inp); handleEvents(); } },
   };
 }

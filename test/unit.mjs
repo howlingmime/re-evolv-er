@@ -354,8 +354,6 @@ test('progress: remembers the stage you reached', () => {
   assert.equal(pr.get(), null);
 });
 
-process.exit(failed ? 1 : 0);
-
 test('the reef: swim near the surface and the Skimmer dives on you; get down and it misses, stay down and it leaves', () => {
   const evs = (g, secs, inp) => { const seen = []; for (let i = 0; i < secs * 30; i++) { g.update(1 / 30, inp); seen.push(...g.events.map((e) => e.type)); g.events.length = 0; } return seen; };
   // stay high: seen, circled, struck
@@ -381,3 +379,5 @@ test('the reef: swim near the surface and the Skimmer dives on you; get down and
   seen = evs(g, 20, {});
   assert.ok(!seen.includes('birdSpot'));
 });
+
+process.exit(failed ? 1 : 0);

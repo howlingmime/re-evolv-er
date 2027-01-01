@@ -166,7 +166,11 @@ addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (e.repeat) return;
   if (e.code === 'KeyV') { toggleSkin(); return; }
-  if (mode === 'title') { if (e.code === 'Enter') startStage(stageN, { fresh: true }); return; }
+  if (mode === 'title') {
+    // a focused button handles its own Enter
+    if (e.code === 'Enter' && !e.target.closest?.('button')) startStage(pick, { fresh: true });
+    return;
+  }
   if (e.code === 'KeyN') { audio.setMuted(!audio.muted); toast(audio.muted ? 'Sound off' : 'Sound on'); return; }
   if (e.code === 'Tab') {
     if (mode === 'lineage') return setMode(lineageBack);

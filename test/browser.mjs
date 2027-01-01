@@ -311,6 +311,42 @@ async function main() {
     await evaluate(`__evo.setMode('title')`);
     await waitFrames(2);
     check('title shows every age', await evaluate(`document.querySelectorAll('#stagePick .stage-card').length === ${stages.length}`));
+    // Enter on the title screen: the picked age, unless a button has the focus
+    {
+      const enter = async () => {
+        const key = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
+        await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', ...key, text: '\r' });
+        await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key });
+        await waitFrames(2);
+      };
+      // 'pause' counts: headless Chrome can drop the pointer lock just after play starts
+      const playing = (S) => evaluate(`['play', 'pause'].includes(__evo.mode) && __evo.stage.id === '${S.id}'`);
+      const [first, fifth] = [stages[0], stages[4]];
+
+      await evaluate(`document.activeElement.blur(); document.querySelectorAll('#stagePick .stage-card')[4].click()`);
+      await enter();
+      check('title: Enter starts the picked age', await playing(fifth));
+
+      await evaluate(`__evo.start(${last.n}); __evo.setMode('ending'); document.getElementById('endTitleBtn').click()`);
+      await waitFrames(2);
+      await enter();
+      check('title: Enter after the ending starts age 1', await playing(first));
+
+      // age 1 is where a stray fresh start would also wipe the current line
+      await evaluate(`__evo.start(1); __evo.setMode('title'); window.__path = __evo.lineage.data.path = [{ route: '${first.routes[0]}' }]; document.getElementById('continueBtn').focus()`);
+      await enter();
+      check('title: Enter on Continue only continues', await playing(first) && await evaluate(`__evo.lineage.data.path === window.__path`));
+
+      await evaluate(`__evo.setMode('title'); document.getElementById('titleLineageBtn').focus()`);
+      await enter();
+      check('title: Enter on The Lineage opens it', await evaluate(`__evo.mode === 'lineage'`));
+
+      await evaluate(`__evo.setMode('title'); document.getElementById('titleLookBtn').focus()`);
+      await enter();
+      check('title: Enter on Look switches the look', await evaluate(`__evo.mode === 'title' && __evo.skin === 'natural'`));
+      await evaluate(`__evo.setSkin('toon'); document.activeElement.blur()`);
+    }
+
     const real = pageErrors.filter((e) => !/GPU stall|swiftshader|WebGL|GL_CLOSE_PATH|Automatic fallback|pointer ?lock/i.test(e));
     check('no page errors', real.length === 0, real.slice(0, 5).join(' | '));
     if (checks.some((c) => !c[1])) process.exitCode = 1;

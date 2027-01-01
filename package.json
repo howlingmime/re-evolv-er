@@ -7,8 +7,8 @@
   "scripts": {
     "dev": "node serve.js",
     "check": "node scripts/check.mjs",
-    "test": "node test/unit.mjs && node test/routes.mjs && node test/browser.mjs",
-    "test:sim": "node test/unit.mjs && node test/routes.mjs",
+    "test": "npm run test:sim && node test/browser.mjs",
+    "test:sim": "node test/unit.mjs && node test/serve.mjs && node test/routes.mjs",
     "test:headed": "node test/browser.mjs --headed"
   },
   "engines": { "node": ">=18" },

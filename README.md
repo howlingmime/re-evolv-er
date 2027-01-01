@@ -39,6 +39,9 @@ Trickster, the Balanced).
 npm run dev        # http://localhost:5173 (node serve.js, no dependencies)
 ```
 
+The server answers only this computer. To play from another device on your
+network, start it with `HOST=0.0.0.0 npm run dev`.
+
 Pick an age on the title screen (any of them is open), click **Begin**, then
 click the scene to capture the mouse.
 
@@ -113,7 +116,7 @@ The game has two looks, switched with V or the LOOK button.
 
 ```
 npm run check      # syntax-checks every module
-npm run test:sim   # unit tests + the bot plays all 27 ways through, headless
+npm run test:sim   # unit and dev-server tests + the bot plays all 27 ways, headless
 npm test           # ...and then in headless Chrome, with screenshots if asked:
 node test/browser.mjs --screenshots shots [--route 0|1|2]
 ```
